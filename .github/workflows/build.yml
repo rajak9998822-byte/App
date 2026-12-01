@@ -1,9 +1,35 @@
-import 'package:firebase_core/firebase_core.dart';
-
-const firebaseOptions = FirebaseOptions(
-  apiKey: 'YAHAN',
-  appId: 'YAHAN',
-  messagingSenderId: 'YAHAN',
-  projectId: 'YAHAN',
-  storageBucket: 'YAHAN',
-);
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project
+        run: |
+          unzip -oq apk_admin.zip
+          cp -a apk_admin/. .
+          cp -f firebase_config.dart lib/firebase_config.dart
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Android setup
+        run: |
+          flutter create . --platforms=android --org com.apkstore --project-name apk_admin
+          rm -f test/widget_test.dart
+          sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/; s/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/' android/app/build.gradle*
+          sed -i '0,/<application/s//<uses-permission android:name="android.permission.INTERNET"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="[^"]*"/android:label="APK Admin"/' android/app/src/main/AndroidManifest.xml
+      - run: flutter pub get
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-admin
+          path: build/app/outputs/flutter-apk/app-release.apk
